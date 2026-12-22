@@ -1,0 +1,33 @@
+name: Ocean Hunter Windows diagnostic
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            make zip unzip git
+            ucrt64/mingw-w64-ucrt-x86_64-gcc
+            ucrt64/mingw-w64-ucrt-x86_64-SDL2
+            ucrt64/mingw-w64-ucrt-x86_64-sdl2-net
+            mingw32/mingw-w64-i686-gcc
+      - run: make -f Makefiles/Makefile.Win32 release OPT="-O3" SILENT=
+      - run: ./bin64/supermodel.exe -list-games
+      - run: make -f Makefiles/Makefile.Win32 pkg SILENT=
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OceanHunter-v02-Windows-x64
+          path: pkg/*.zip
+          if-no-files-found: error
