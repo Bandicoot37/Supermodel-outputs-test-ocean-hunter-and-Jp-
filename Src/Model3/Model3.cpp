@@ -671,6 +671,14 @@ UINT8 CModel3::ReadInputs(unsigned reg)
 
 void CModel3::WriteInputs(unsigned reg, UINT8 data)
 {
+  // Ocean Hunter output discovery: log changes to cabinet output latches.
+  if ((m_game.name == "oceanhun" || m_game.name == "oceanhuna") &&
+      (((reg & 0x3F) == 0x10 && data != OutputRegister[0]) ||
+       ((reg & 0x3F) == 0x14 && data != OutputRegister[1])))
+  {
+    printf("[OH-IO] reg=%02X data=%02X PC=%08X\n", reg & 0x3F, data, ppc_get_pc());
+    fflush(stdout);
+  }
   switch (reg&0x3F)
   {
   case 0:
