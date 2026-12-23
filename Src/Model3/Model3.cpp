@@ -2208,6 +2208,33 @@ void CModel3::RunFrame(void)
     initialized = true;
   }
 
+  // Lost World Revision A: candidate life counters and independent damage pulses.
+  if (Outputs && m_game.name == "lostwsga")
+  {
+    static bool initialized = false;
+    static UINT32 previousLife[2] = {0, 0};
+    static unsigned damageFrames[2] = {0, 0};
+    const unsigned lifeAddress[2] = {0x001A3720, 0x001A377C};
+    const EOutputs lifeOutputs[2] = {OutputP1Life, OutputP2Life};
+    const EOutputs damageOutputs[2] = {OutputP1Damaged, OutputP2Damaged};
+    if (timings.frameId == 0) initialized = false;
+    for (unsigned p = 0; p < 2; ++p)
+    {
+      UINT32 raw;
+      memcpy(&raw, ram + lifeAddress[p], sizeof(raw));
+      const bool valid = raw <= 3;
+      if (!initialized || !valid || previousLife[p] > 3 || raw > previousLife[p])
+        damageFrames[p] = 0;
+      else if (previousLife[p] == raw + 1)
+        damageFrames[p] = 6;
+      Outputs->SetValue(lifeOutputs[p], valid ? static_cast<UINT8>(raw) : 0);
+      Outputs->SetValue(damageOutputs[p], damageFrames[p] ? 1 : 0);
+      if (damageFrames[p]) --damageFrames[p];
+      previousLife[p] = raw;
+    }
+    initialized = true;
+  }
+
   // Lost World diagnostic: manual RAM snapshots after all board threads finish.
   if (m_game.name == "lostwsga" || m_game.name == "lostwsgp")
   {
