@@ -2144,6 +2144,15 @@ void CModel3::RunFrame(void)
     };
     Outputs->SetValue(OutputP1Life, life(0x001FC9D0));
     Outputs->SetValue(OutputP2Life, life(0x001FC9D4));
+    // Native shot counters reset to zero on automatic reload.
+    const auto ammo = [this, &life](unsigned address, unsigned lifeAddress) -> UINT8
+    {
+      UINT32 used;
+      memcpy(&used, ram + address, sizeof(used));
+      return life(lifeAddress) && used <= 5 ? static_cast<UINT8>(5 - used) : 0;
+    };
+    Outputs->SetValue(OutputP1Ammo, ammo(0x00210BE8, 0x001FC9D0));
+    Outputs->SetValue(OutputP2Ammo, ammo(0x00210DF0, 0x001FC9D4));
   }
 
   // Optional Ocean Hunter diagnostic, sampled only after board threads finish.
