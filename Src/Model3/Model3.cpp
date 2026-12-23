@@ -2182,6 +2182,35 @@ void CModel3::RunFrame(void)
 
 
 
+  // Lost World diagnostic: manual RAM snapshots after all board threads finish.
+  if (m_game.name == "lostwsga" || m_game.name == "lostwsgp")
+  {
+    static bool previousKey = false;
+    static unsigned serial = 0;
+    const bool key = SDL_GetKeyboardState(nullptr)[SDL_SCANCODE_F9] != 0;
+    if (key && !previousKey)
+    {
+      char filename[128];
+      do {
+        snprintf(filename, sizeof(filename), "jp-ram-%06u-f%u.bin",
+                 ++serial, (unsigned)timings.frameId);
+        FILE *existing = fopen(filename, "rb");
+        if (!existing) break;
+        fclose(existing);
+      } while (true);
+      if (FILE *dump = fopen(filename, "wb"))
+      {
+        const size_t written = fwrite(ram, 1, 0x800000, dump);
+        const int closed = fclose(dump);
+        printf("[JP-RAM] %s bytes=%u status=%s\n", filename, (unsigned)written,
+               written == 0x800000 && closed == 0 ? "OK" : "ERROR");
+      }
+      else printf("[JP-RAM] cannot open %s\n", filename);
+      fflush(stdout);
+    }
+    previousKey = key;
+  }
+
   timings.frameTicks = GetTicks() - start;
   // Frame counter
   timings.frameId++;
