@@ -706,6 +706,12 @@ void CModel3::WriteInputs(unsigned reg, UINT8 data)
       Outputs->SetValue(OutputLampView4, !!(data&0x40));
       Outputs->SetValue(OutputLampLeader, !!(data&0x80));
       Outputs->SetValue(OutputRawLamps, data);
+      // Ocean Hunter: candidate active-high recoil bits, pending player mapping confirmation.
+      if (m_game.name == "oceanhun" || m_game.name == "oceanhuna")
+      {
+        Outputs->SetValue(OutputP1CtmRecoil, !!(data & 0x40));
+        Outputs->SetValue(OutputP2CtmRecoil, !!(data & 0x80));
+      }
     }
     OutputRegister[1] = data;
     break;
