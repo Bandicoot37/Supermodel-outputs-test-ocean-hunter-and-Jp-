@@ -2129,6 +2129,23 @@ void CModel3::RunFrame(void)
       RunNetBoardFrame();
   }
 
+  // Revision A: life counters verified in eight independent RAM snapshots.
+  // RAM stores native 32-bit words; copy to float without aliasing.
+  if (Outputs && m_game.name == "oceanhun")
+  {
+    const auto life = [this](unsigned address) -> UINT8
+    {
+      float value;
+      memcpy(&value, ram + address, sizeof(value));
+      if (!(value >= 0.0f && value <= 30.0f))
+        return 0;
+      // Round up partial health units to the displayed number of lives.
+      return static_cast<UINT8>(value > 20.0f ? 3 : value > 10.0f ? 2 : value > 0.0f ? 1 : 0);
+    };
+    Outputs->SetValue(OutputP1Life, life(0x001FC9D0));
+    Outputs->SetValue(OutputP2Life, life(0x001FC9D4));
+  }
+
   // Optional Ocean Hunter diagnostic, sampled only after board threads finish.
   if (m_game.name == "oceanhun" || m_game.name == "oceanhuna")
   {
