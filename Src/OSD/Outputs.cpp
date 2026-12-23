@@ -42,7 +42,9 @@ const char *COutputs::s_outputNames[] =
 		"BillDigit2",
 		"BillDigit3",
 		"BillDigit4",
-		"BillDigit5"
+		"BillDigit5",
+		"P1_CtmRecoil",
+		"P2_CtmRecoil"
 	};
 
 const char *COutputs::GetOutputName(EOutputs output)
