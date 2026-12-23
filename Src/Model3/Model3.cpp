@@ -2222,8 +2222,8 @@ void CModel3::RunFrame(void)
     {
       UINT32 raw;
       memcpy(&raw, ram + lifeAddress[p], sizeof(raw));
-      const bool valid = raw <= 3;
-      if (!initialized || !valid || previousLife[p] > 3 || raw > previousLife[p])
+      const bool valid = raw <= 9;
+      if (!initialized || !valid || previousLife[p] > 9 || raw > previousLife[p])
         damageFrames[p] = 0;
       else if (previousLife[p] == raw + 1)
         damageFrames[p] = 6;
