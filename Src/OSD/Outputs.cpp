@@ -48,7 +48,9 @@ const char *COutputs::s_outputNames[] =
 		"P1_Life",
 		"P2_Life",
 		"P1_Ammo",
-		"P2_Ammo"
+		"P2_Ammo",
+		"P1_Damaged",
+		"P2_Damaged"
 	};
 
 const char *COutputs::GetOutputName(EOutputs output)
