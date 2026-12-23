@@ -59,10 +59,12 @@ enum EOutputs
 	OutputP1Life,
 	OutputP2Life,
 	OutputP1Ammo,
-	OutputP2Ammo
+	OutputP2Ammo,
+	OutputP1Damaged,
+	OutputP2Damaged
 };
 
-#define NUM_OUTPUTS 20
+#define NUM_OUTPUTS 22
 
 class COutputs
 {
