@@ -53,10 +53,12 @@ enum EOutputs
 	OutputBill2,
 	OutputBill3,
 	OutputBill4,
-	OutputBill5
+	OutputBill5,
+	OutputP1CtmRecoil,
+	OutputP2CtmRecoil
 };
 
-#define NUM_OUTPUTS 14
+#define NUM_OUTPUTS 16
 
 class COutputs
 {
