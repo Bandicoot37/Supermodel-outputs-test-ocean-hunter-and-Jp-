@@ -2129,36 +2129,66 @@ void CModel3::RunFrame(void)
       RunNetBoardFrame();
   }
 
-  // Ocean Hunter RAM discovery: optional one-shot snapshot after all board threads finish.
-  // Create oh-dump.request containing a short alphanumeric label to trigger a dump.
-  if ((m_game.name == "oceanhun" || m_game.name == "oceanhuna") &&
-      (timings.frameId % 15 == 0))
+  // Optional Ocean Hunter diagnostic, sampled only after board threads finish.
+  if (m_game.name == "oceanhun" || m_game.name == "oceanhuna")
   {
-    if (FILE *request = fopen("oh-dump.request", "r"))
+    static bool enabled = false, previousKey = false;
+    static unsigned serial = 0, remaining = 0, previousRecoil = 0;
+    static unsigned automaticCount = 0;
+    if (timings.frameId % 15 == 0)
     {
-      char label[64] = {};
-      const int read = fscanf(request, "%63s", label);
-      fclose(request);
-      bool valid = read == 1;
-      for (const char *p = label; *p; ++p)
-        if (!((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') ||
-              (*p >= '0' && *p <= '9') || *p == '_' || *p == '-'))
-          valid = false;
-      if (remove("oh-dump.request") == 0 && valid)
+      FILE *flag = fopen("oh-auto.enable", "r");
+      enabled = flag != nullptr;
+      if (flag) fclose(flag);
+      if (!enabled) remaining = 0;
+    }
+    const unsigned recoil = OutputRegister[1] & 0xC0;
+    const bool key = SDL_GetKeyboardState(nullptr)[SDL_SCANCODE_F9] != 0;
+    const bool manual = key && !previousKey;
+    previousKey = key;
+    if (enabled && (recoil & ~previousRecoil) && automaticCount < 120)
+      remaining = 36;
+    previousRecoil = recoil;
+    char label[64] = "manual";
+    bool requested = manual;
+    if (timings.frameId % 15 == 0)
+    {
+      if (FILE *request = fopen("oh-dump.request", "r"))
       {
-        char filename[96];
-        snprintf(filename, sizeof(filename), "oh-ram-%s.bin", label);
-        if (FILE *dump = fopen(filename, "wb"))
-        {
-          const size_t written = fwrite(ram, 1, 0x800000, dump);
-          const int closed = fclose(dump);
-          printf("[OH-RAM] %s bytes=%u status=%s\n", filename,
-                 (unsigned)written, written == 0x800000 && closed == 0 ? "OK" : "ERROR");
-        }
-        else
-          printf("[OH-RAM] cannot open %s\n", filename);
-        fflush(stdout);
+        const int read = fscanf(request, "%63s", label);
+        fclose(request);
+        bool valid = read == 1;
+        for (const char *p = label; *p; ++p)
+          if (!((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') ||
+                (*p >= '0' && *p <= '9') || *p == '_' || *p == '-'))
+            valid = false;
+        if (remove("oh-dump.request") == 0 && valid) requested = true;
       }
+    }
+    const bool automatic = enabled && remaining && automaticCount < 120 &&
+      (remaining >= 31 || remaining % 6 == 0);
+    if (remaining) --remaining;
+    if (requested || automatic)
+    {
+      if (automatic) ++automaticCount;
+      char filename[160];
+      // Never overwrite a previous capture, even after restarting the emulator.
+      do {
+        snprintf(filename, sizeof(filename), "oh-ram-%06u-f%u-r%02X-%s.bin",
+                 ++serial, (unsigned)timings.frameId, recoil, requested ? label : "auto");
+        FILE *existing = fopen(filename, "rb");
+        if (!existing) break;
+        fclose(existing);
+      } while (true);
+      if (FILE *dump = fopen(filename, "wb"))
+      {
+        const size_t written = fwrite(ram, 1, 0x800000, dump);
+        const int closed = fclose(dump);
+        printf("[OH-RAM] %s bytes=%u status=%s\n", filename, (unsigned)written,
+               written == 0x800000 && closed == 0 ? "OK" : "ERROR");
+      }
+      else printf("[OH-RAM] cannot open %s\n", filename);
+      fflush(stdout);
     }
   }
 
