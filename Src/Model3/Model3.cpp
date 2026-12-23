@@ -706,7 +706,7 @@ void CModel3::WriteInputs(unsigned reg, UINT8 data)
       Outputs->SetValue(OutputLampView4, !!(data&0x40));
       Outputs->SetValue(OutputLampLeader, !!(data&0x80));
       Outputs->SetValue(OutputRawLamps, data);
-      // Ocean Hunter: candidate active-high recoil bits, pending player mapping confirmation.
+      // Ocean Hunter: active-high recoil bits, player mapping confirmed on oceanhun.
       if (m_game.name == "oceanhun" || m_game.name == "oceanhuna")
       {
         Outputs->SetValue(OutputP1CtmRecoil, !!(data & 0x40));
@@ -2127,6 +2127,39 @@ void CModel3::RunFrame(void)
       RunBillBoardFrame();
     if (NetBoard->IsRunning())
       RunNetBoardFrame();
+  }
+
+  // Ocean Hunter RAM discovery: optional one-shot snapshot after all board threads finish.
+  // Create oh-dump.request containing a short alphanumeric label to trigger a dump.
+  if ((m_game.name == "oceanhun" || m_game.name == "oceanhuna") &&
+      (timings.frameId % 15 == 0))
+  {
+    if (FILE *request = fopen("oh-dump.request", "r"))
+    {
+      char label[64] = {};
+      const int read = fscanf(request, "%63s", label);
+      fclose(request);
+      bool valid = read == 1;
+      for (const char *p = label; *p; ++p)
+        if (!((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') ||
+              (*p >= '0' && *p <= '9') || *p == '_' || *p == '-'))
+          valid = false;
+      if (remove("oh-dump.request") == 0 && valid)
+      {
+        char filename[96];
+        snprintf(filename, sizeof(filename), "oh-ram-%s.bin", label);
+        if (FILE *dump = fopen(filename, "wb"))
+        {
+          const size_t written = fwrite(ram, 1, 0x800000, dump);
+          const int closed = fclose(dump);
+          printf("[OH-RAM] %s bytes=%u status=%s\n", filename,
+                 (unsigned)written, written == 0x800000 && closed == 0 ? "OK" : "ERROR");
+        }
+        else
+          printf("[OH-RAM] cannot open %s\n", filename);
+        fflush(stdout);
+      }
+    }
   }
 
   timings.frameTicks = GetTicks() - start;
