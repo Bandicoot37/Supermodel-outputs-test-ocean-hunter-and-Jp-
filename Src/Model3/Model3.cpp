@@ -2182,6 +2182,32 @@ void CModel3::RunFrame(void)
 
 
 
+  // Lost World Revision A: ammo counters verified in independent RAM snapshots.
+  if (Outputs && m_game.name == "lostwsga")
+  {
+    static UINT32 previousAmmo[2] = {0, 0};
+    static unsigned recoilFrames[2] = {0, 0};
+    static bool initialized = false;
+    const EOutputs ammoOutputs[2] = {OutputP1Ammo, OutputP2Ammo};
+    const EOutputs recoilOutputs[2] = {OutputP1CtmRecoil, OutputP2CtmRecoil};
+    if (timings.frameId == 0) initialized = false;
+    for (unsigned p = 0; p < 2; ++p)
+    {
+      UINT32 raw;
+      memcpy(&raw, ram + 0x001A3680 + p * 4, sizeof(raw));
+      const bool valid = raw <= 5;
+      if (!initialized || !valid || previousAmmo[p] > 5)
+        recoilFrames[p] = 0;
+      else if (previousAmmo[p] == raw + 1)
+        recoilFrames[p] = 3;
+      Outputs->SetValue(ammoOutputs[p], valid ? static_cast<UINT8>(raw) : 0);
+      Outputs->SetValue(recoilOutputs[p], recoilFrames[p] ? 1 : 0);
+      if (recoilFrames[p]) --recoilFrames[p];
+      previousAmmo[p] = raw;
+    }
+    initialized = true;
+  }
+
   // Lost World diagnostic: manual RAM snapshots after all board threads finish.
   if (m_game.name == "lostwsga" || m_game.name == "lostwsgp")
   {
