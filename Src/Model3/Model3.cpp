@@ -671,14 +671,6 @@ UINT8 CModel3::ReadInputs(unsigned reg)
 
 void CModel3::WriteInputs(unsigned reg, UINT8 data)
 {
-  // Ocean Hunter output discovery: log changes to cabinet output latches.
-  if ((m_game.name == "oceanhun" || m_game.name == "oceanhuna") &&
-      (((reg & 0x3F) == 0x10 && data != OutputRegister[0]) ||
-       ((reg & 0x3F) == 0x14 && data != OutputRegister[1])))
-  {
-    printf("[OH-IO] reg=%02X data=%02X PC=%08X\n", reg & 0x3F, data, ppc_get_pc());
-    fflush(stdout);
-  }
   switch (reg&0x3F)
   {
   case 0:
@@ -2144,6 +2136,25 @@ void CModel3::RunFrame(void)
     };
     Outputs->SetValue(OutputP1Life, life(0x001FC9D0));
     Outputs->SetValue(OutputP2Life, life(0x001FC9D4));
+
+    // Independent non-blocking damage pulses, approximately 100 ms at 60 Hz.
+    static bool damageInitialized = false;
+    static UINT8 previousLife[2] = {0, 0};
+    static unsigned pulseFrames[2] = {0, 0};
+    const UINT8 currentLife[2] = {life(0x001FC9D0), life(0x001FC9D4)};
+    const EOutputs damageOutputs[2] = {OutputP1Damaged, OutputP2Damaged};
+    if (timings.frameId == 0) damageInitialized = false;
+    for (unsigned player = 0; player < 2; ++player)
+    {
+      if (!damageInitialized || currentLife[player] > previousLife[player])
+        pulseFrames[player] = 0;
+      else if (currentLife[player] < previousLife[player])
+        pulseFrames[player] = 6;
+      Outputs->SetValue(damageOutputs[player], pulseFrames[player] ? 1 : 0);
+      if (pulseFrames[player]) --pulseFrames[player];
+      previousLife[player] = currentLife[player];
+    }
+    damageInitialized = true;
     // Native shot counters reset to zero on automatic reload.
     const auto ammo = [this, &life](unsigned address, unsigned lifeAddress) -> UINT8
     {
@@ -2155,68 +2166,7 @@ void CModel3::RunFrame(void)
     Outputs->SetValue(OutputP2Ammo, ammo(0x00210DF0, 0x001FC9D4));
   }
 
-  // Optional Ocean Hunter diagnostic, sampled only after board threads finish.
-  if (m_game.name == "oceanhun" || m_game.name == "oceanhuna")
-  {
-    static bool enabled = false, previousKey = false;
-    static unsigned serial = 0, remaining = 0, previousRecoil = 0;
-    static unsigned automaticCount = 0;
-    if (timings.frameId % 15 == 0)
-    {
-      FILE *flag = fopen("oh-auto.enable", "r");
-      enabled = flag != nullptr;
-      if (flag) fclose(flag);
-      if (!enabled) remaining = 0;
-    }
-    const unsigned recoil = OutputRegister[1] & 0xC0;
-    const bool key = SDL_GetKeyboardState(nullptr)[SDL_SCANCODE_F9] != 0;
-    const bool manual = key && !previousKey;
-    previousKey = key;
-    if (enabled && (recoil & ~previousRecoil) && automaticCount < 120)
-      remaining = 36;
-    previousRecoil = recoil;
-    char label[64] = "manual";
-    bool requested = manual;
-    if (timings.frameId % 15 == 0)
-    {
-      if (FILE *request = fopen("oh-dump.request", "r"))
-      {
-        const int read = fscanf(request, "%63s", label);
-        fclose(request);
-        bool valid = read == 1;
-        for (const char *p = label; *p; ++p)
-          if (!((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') ||
-                (*p >= '0' && *p <= '9') || *p == '_' || *p == '-'))
-            valid = false;
-        if (remove("oh-dump.request") == 0 && valid) requested = true;
-      }
-    }
-    const bool automatic = enabled && remaining && automaticCount < 120 &&
-      (remaining >= 31 || remaining % 6 == 0);
-    if (remaining) --remaining;
-    if (requested || automatic)
-    {
-      if (automatic) ++automaticCount;
-      char filename[160];
-      // Never overwrite a previous capture, even after restarting the emulator.
-      do {
-        snprintf(filename, sizeof(filename), "oh-ram-%06u-f%u-r%02X-%s.bin",
-                 ++serial, (unsigned)timings.frameId, recoil, requested ? label : "auto");
-        FILE *existing = fopen(filename, "rb");
-        if (!existing) break;
-        fclose(existing);
-      } while (true);
-      if (FILE *dump = fopen(filename, "wb"))
-      {
-        const size_t written = fwrite(ram, 1, 0x800000, dump);
-        const int closed = fclose(dump);
-        printf("[OH-RAM] %s bytes=%u status=%s\n", filename, (unsigned)written,
-               written == 0x800000 && closed == 0 ? "OK" : "ERROR");
-      }
-      else printf("[OH-RAM] cannot open %s\n", filename);
-      fflush(stdout);
-    }
-  }
+
 
   timings.frameTicks = GetTicks() - start;
   // Frame counter
