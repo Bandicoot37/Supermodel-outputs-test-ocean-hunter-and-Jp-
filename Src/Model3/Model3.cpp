@@ -2164,6 +2164,27 @@ void CModel3::RunFrame(void)
     };
     Outputs->SetValue(OutputP1Ammo, ammo(0x00210BE8, 0x001FC9D0));
     Outputs->SetValue(OutputP2Ammo, ammo(0x00210DF0, 0x001FC9D4));
+
+    // v0.9: trace raw ammo counters and life transitions, without RAM dumps.
+    static bool traceInitialized = false;
+    static UINT32 lastRaw[2] = {0, 0};
+    static UINT8 lastLife[2] = {0, 0};
+    const unsigned ammoAddress[2] = {0x00210BE8, 0x00210DF0};
+    for (unsigned p = 0; p < 2; ++p)
+    {
+      UINT32 raw;
+      memcpy(&raw, ram + ammoAddress[p], sizeof(raw));
+      if (!traceInitialized || raw != lastRaw[p] || currentLife[p] != lastLife[p])
+      {
+        printf("[OH-AMMO] frame=%u P%u life=%u raw=%08X (%u) output=%u\n",
+               (unsigned)timings.frameId, p + 1, (unsigned)currentLife[p],
+               (unsigned)raw, (unsigned)raw,
+               (unsigned)(currentLife[p] && raw <= 5 ? 5 - raw : 0));
+        lastRaw[p] = raw;
+        lastLife[p] = currentLife[p];
+      }
+    }
+    traceInitialized = true;
   }
 
 
