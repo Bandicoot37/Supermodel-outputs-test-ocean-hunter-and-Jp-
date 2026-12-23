@@ -2155,54 +2155,26 @@ void CModel3::RunFrame(void)
       previousLife[player] = currentLife[player];
     }
     damageInitialized = true;
+    // Revision A: candidate gameplay marker, 0 in eight intro snapshots
+    // and 10 in the first playable snapshot and 235 earlier gameplay snapshots.
+    UINT32 gameplayMarker;
+    memcpy(&gameplayMarker, ram + 0x001FD39C, sizeof(gameplayMarker));
+    static bool ammoReady = false;
+    if (timings.frameId == 0 || (!currentLife[0] && !currentLife[1]))
+      ammoReady = false;
+    if ((currentLife[0] || currentLife[1]) && gameplayMarker == 10)
+      ammoReady = true;
+
     // Native shot counters reset to zero on automatic reload.
     const auto ammo = [this, &life](unsigned address, unsigned lifeAddress) -> UINT8
     {
       UINT32 used;
       memcpy(&used, ram + address, sizeof(used));
-      if (!life(lifeAddress)) return 0;
-      if (address == 0x00210DF0 && used == 0x8009) return 5;
+      if (!ammoReady || !life(lifeAddress)) return 0;
       return used <= 5 ? static_cast<UINT8>(5 - used) : 0;
     };
     Outputs->SetValue(OutputP1Ammo, ammo(0x00210BE8, 0x001FC9D0));
     Outputs->SetValue(OutputP2Ammo, ammo(0x00210DF0, 0x001FC9D4));
-    // v0.11: trace intro-to-gameplay transitions without changing outputs.
-    static bool introTraceInitialized = false;
-    static UINT32 previousRaw[2] = {0, 0};
-    static UINT8 previousTraceLife[2] = {0, 0};
-    const unsigned traceAddress[2] = {0x00210BE8, 0x00210DF0};
-    for (unsigned p = 0; p < 2; ++p)
-    {
-      UINT32 raw;
-      memcpy(&raw, ram + traceAddress[p], sizeof(raw));
-      if (!introTraceInitialized || raw != previousRaw[p] ||
-          currentLife[p] != previousTraceLife[p])
-      {
-        printf("[OH-INTRO] frame=%u P%u life=%u raw=%08X ammo=%u\n",
-               (unsigned)timings.frameId, p + 1, (unsigned)currentLife[p],
-               (unsigned)raw, (unsigned)ammo(traceAddress[p], 0x001FC9D0 + p * 4));
-        previousRaw[p] = raw;
-        previousTraceLife[p] = currentLife[p];
-      }
-    }
-    introTraceInitialized = true;
-    // F9 marks the first playable frame (or another operator-observed transition).
-    static bool previousMark = false;
-    const bool mark = SDL_GetKeyboardState(nullptr)[SDL_SCANCODE_F9] != 0;
-    if (mark && !previousMark)
-    {
-      printf("[OH-MARK] frame=%u\n", (unsigned)timings.frameId);
-      char filename[96];
-      snprintf(filename, sizeof(filename), "oh-intro-%u.bin", (unsigned)timings.frameId);
-      if (FILE *dump = fopen(filename, "wb"))
-      {
-        const size_t written = fwrite(ram, 1, 0x800000, dump);
-        fclose(dump);
-        printf("[OH-MARK] %s bytes=%u\n", filename, (unsigned)written);
-      }
-    }
-    previousMark = mark;
-    fflush(stdout);
 
 
 
