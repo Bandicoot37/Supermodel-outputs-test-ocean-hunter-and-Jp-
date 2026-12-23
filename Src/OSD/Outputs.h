@@ -57,10 +57,12 @@ enum EOutputs
 	OutputP1CtmRecoil,
 	OutputP2CtmRecoil,
 	OutputP1Life,
-	OutputP2Life
+	OutputP2Life,
+	OutputP1Ammo,
+	OutputP2Ammo
 };
 
-#define NUM_OUTPUTS 18
+#define NUM_OUTPUTS 20
 
 class COutputs
 {
