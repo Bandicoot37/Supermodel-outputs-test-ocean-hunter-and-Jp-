@@ -2188,6 +2188,8 @@ void CModel3::RunFrame(void)
     static UINT32 previousAmmo[2] = {0, 0};
     static unsigned recoilFrames[2] = {0, 0};
     static bool initialized = false;
+    static bool previousActive[2] = {false, false};
+    const unsigned lifeAddress[2] = {0x001A3720, 0x001A377C};
     const EOutputs ammoOutputs[2] = {OutputP1Ammo, OutputP2Ammo};
     const EOutputs recoilOutputs[2] = {OutputP1CtmRecoil, OutputP2CtmRecoil};
     if (timings.frameId == 0) initialized = false;
@@ -2195,8 +2197,11 @@ void CModel3::RunFrame(void)
     {
       UINT32 raw;
       memcpy(&raw, ram + 0x001A3680 + p * 4, sizeof(raw));
-      const bool valid = raw <= 5;
-      if (!initialized || !valid || previousAmmo[p] > 5)
+      UINT32 life;
+      memcpy(&life, ram + lifeAddress[p], sizeof(life));
+      const bool active = life >= 1 && life <= 9;
+      const bool valid = active && raw <= 5;
+      if (!initialized || !valid || !previousActive[p] || previousAmmo[p] > 5)
         recoilFrames[p] = 0;
       else if (previousAmmo[p] == raw + 1)
         recoilFrames[p] = 3;
@@ -2204,6 +2209,7 @@ void CModel3::RunFrame(void)
       Outputs->SetValue(recoilOutputs[p], recoilFrames[p] ? 1 : 0);
       if (recoilFrames[p]) --recoilFrames[p];
       previousAmmo[p] = raw;
+      previousActive[p] = active;
     }
     initialized = true;
   }
