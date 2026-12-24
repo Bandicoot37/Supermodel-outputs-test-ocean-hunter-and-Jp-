@@ -109,7 +109,8 @@ bool CWinOutputs::Initialize()
 void CWinOutputs::Attached()
 {
 	// Broadcast a startup message
-	PostMessage(HWND_BROADCAST, m_onStart, (WPARAM)m_hwnd, 0);
+	if (!PostMessage(HWND_BROADCAST, m_onStart, (WPARAM)m_hwnd, 0))
+		ErrorLog("WIN outputs startup failed: %lu", (unsigned long)GetLastError());
 }
 
 void CWinOutputs::SendOutput(EOutputs output, UINT8 prevValue, UINT8 value)
@@ -120,7 +121,8 @@ void CWinOutputs::SendOutput(EOutputs output, UINT8 prevValue, UINT8 value)
 	// Loop through all registered clients and send them new output value
 	LPARAM param = (LPARAM)output + 1;
 	for (auto& client : m_clients) {
-		PostMessage(client.hwnd, m_updateState, param, value);
+		if (!PostMessage(client.hwnd, m_updateState, param, value))
+			ErrorLog("WIN output %s failed: %lu", GetOutputName(output), (unsigned long)GetLastError());
 	}
 
 }
@@ -192,8 +194,9 @@ LRESULT CWinOutputs::RegisterClient(HWND hwnd, LPARAM id)
 	// Check that given client is not already registered
 	for (auto& client : m_clients)
 	{
-		if (client.id == id)
+		if (client.id == id || client.hwnd == hwnd)
 		{
+			client.id = id;
 			client.hwnd = hwnd;
 			SendAllToClient(client);
 			return 1;
@@ -218,7 +221,8 @@ void CWinOutputs::SendAllToClient(RegisteredClient &client)
 	{
 		EOutputs output = (EOutputs)i;
 		LPARAM param = (LPARAM)output + 1;
-		PostMessage(client.hwnd, m_updateState, param, GetValue(output));
+		if (!PostMessage(client.hwnd, m_updateState, param, GetValue(output)))
+			ErrorLog("WIN initial output %s failed: %lu", GetOutputName(output), (unsigned long)GetLastError());
 	}
 }
 
@@ -266,7 +270,9 @@ LRESULT CWinOutputs::SendIdString(HWND hwnd, LPARAM id)
 	copyData.dwData = COPYDATA_MESSAGE_ID_STRING;
 	copyData.cbData = dataLen;
 	copyData.lpData = data;
-	SendMessage(hwnd, WM_COPYDATA, (WPARAM)m_hwnd, (LPARAM)&copyData);
+	DWORD_PTR reply = 0;
+	if (!SendMessageTimeout(hwnd, WM_COPYDATA, (WPARAM)m_hwnd, (LPARAM)&copyData, SMTO_ABORTIFHUNG, 1000, &reply))
+		ErrorLog("WIN output name reply failed: %lu", (unsigned long)GetLastError());
 
 	delete[] data;
 	return 0;
