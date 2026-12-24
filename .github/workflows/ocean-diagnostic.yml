@@ -2,7 +2,7 @@ name: Ocean Hunter Windows diagnostic
 on:
   workflow_dispatch:
   push:
-    branches: [master]
+    branches: [master, outputs-transport-test]
 jobs:
   windows:
     runs-on: windows-latest
@@ -28,6 +28,6 @@ jobs:
       - run: make -f Makefiles/Makefile.Win32 pkg SILENT=
       - uses: actions/upload-artifact@v4
         with:
-          name: OceanHunter-v02-Windows-x64
+          name: Outputs-transport-test-Windows-x64
           path: pkg/*.zip
           if-no-files-found: error
