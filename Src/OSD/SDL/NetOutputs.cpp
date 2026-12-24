@@ -185,7 +185,8 @@ bool CNetOutputs::SendUdpBroadcastWithId()
     packet->address = broadcastAddr;
 
     // Send the broadcast packet.
-    if (SDLNet_UDP_Send(udpSocket, -1, packet) == 0) {
+    const bool sent = SDLNet_UDP_Send(udpSocket, -1, packet) != 0;
+    if (!sent) {
         ErrorLog("UDP_Send error: %s", SDLNet_GetError());
     } else {
         DebugLog("Broadcast sent!");
@@ -194,7 +195,7 @@ bool CNetOutputs::SendUdpBroadcastWithId()
     // Clean up.
     SDLNet_FreePacket(packet);
     SDLNet_UDP_Close(udpSocket);
-    return true;
+    return sent;
 }
 
 bool CNetOutputs::RegisterClient(TCPsocket socket)
@@ -211,7 +212,11 @@ bool CNetOutputs::RegisterClient(TCPsocket socket)
     }
 
     // Add the new client socket to the socket set.
-    SDLNet_TCP_AddSocket(m_tcpSocketSet, socket);
+    if (SDLNet_TCP_AddSocket(m_tcpSocketSet, socket) < 0) {
+        ErrorLog("NET output client registration failed: %s", SDLNet_GetError());
+        SDLNet_TCP_Close(socket);
+        return false;
+    }
 
     // If not, store details about client and send it current state of all outputs.
     RegisteredClientTcp client;
